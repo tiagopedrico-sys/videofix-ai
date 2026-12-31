@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10131b"><title>VideoFix AI — Laboratório 1.0</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1017;color:#f5f7fb;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:900px;margin:auto;padding:22px 16px 40px}h1{font-size:25px}.sub,p{color:#a9b2c4;line-height:1.5}.card{background:#171c27;border:1px solid #30394b;border-radius:18px;padding:17px;margin:14px 0}.btn{display:inline-block;background:#9aa9ff;color:#10131b;border:0;border-radius:11px;padding:12px 15px;font-weight:800;margin:5px 4px 5px 0}.btn:disabled{opacity:.4}input{display:none}video,canvas{width:100%;max-height:420px;object-fit:contain;background:#05070a;border-radius:12px;margin-top:10px}.status{white-space:pre-wrap;font-size:13px}.bar{height:8px;background:#30394b;border-radius:20px;overflow:hidden}.fill{height:100%;width:0;background:#70d6a2} .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid figure{margin:0;min-width:0}.grid figcaption{font-size:12px;color:#a9b2c4;margin:6px 0}@media(max-width:600px){.grid{grid-template-columns:1fr}}a{color:#c2cbff}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgpu@4.22.0/dist/tf-backend-webgpu.min.js"></script></head><body><main>
+<h1>⚡ VideoFix AI — Laboratório 1.0</h1><p class="sub">Primeiro teste de restauração visual de um quadro inteiro com Real-ESRGAN + WebGPU. Ainda não processa o vídeo completo.</p>
+<section class="card"><h2>1. Escolha e pause o vídeo</h2><label class="btn" for="file">Selecionar vídeo</label><input id="file" type="file" accept="video/*"><video id="video" controls playsinline style="display:none"></video><p id="info" class="status">Escolha um vídeo e pause em um quadro representativo.</p><button id="capture" class="btn" disabled>Capturar quadro</button></section>
+<section class="card"><h2>2. Restaurar com IA</h2><button id="run" class="btn" disabled>Executar restauração</button><div class="bar"><div id="progress" class="fill"></div></div><p id="status" class="status">Aguardando quadro.</p><p class="sub">A amostra é reduzida para 480 × 270, preenchida nas bordas e dividida em blocos de 64 × 64. O modelo gera cada bloco em 4×; o resultado final é recortado para 1920 × 1080. Isso permite avaliar qualidade e emendas antes de tentar um vídeo inteiro.</p></section>
+<section class="card"><h2>3. Comparação</h2><div id="comparison" class="grid" style="display:none"><figure><figcaption>Quadro original (amostra 480 × 270)</figcaption><canvas id="before"></canvas></figure><figure><figcaption>Resultado Real-ESRGAN (4×)</figcaption><canvas id="after"></canvas></figure></div><button id="save" class="btn" disabled>Salvar resultado PNG</button></section>
+<section class="card"><h2>Observações importantes</h2><p>O teste mede a saída visual montada, não apenas a velocidade. Procure emendas entre blocos, halos, rostos alterados, textura artificial e cintilação não pode ser avaliada em um único quadro. O modelo pode inventar detalhes. O arquivo de vídeo original não é enviado por este código a um servidor.</p><p><a href="./index.html">Voltar ao VideoFix AI</a></p></section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const MODEL='https://raw.githubusercontent.com/linmingren/openmodels/main/models/realesrgan/general_fast-64/model.json';
+const video=$('video'), before=$('before'), after=$('after');
+let frame=null, resultBlob=null, busy=false, model=null;
+const TILE=64, W=480, H=270;
+function say(s){$('status').textContent=s}
+function progress(n){$('progress').style.width=Math.max(0,Math.min(100,n))+'%'}
+function dispose(p){if(Array.isArray(p))p.forEach(t=>t.dispose());else if(p)p.dispose()}
+$('file').onchange=()=>{
+ const f=$('file').files&&$('file').files[0];if(!f)return;
+ if(video.src)URL.revokeObjectURL(video.src);
+ video.src=URL.createObjectURL(f);video.style.display='block';
+ $('capture').disabled=true;$('run').disabled=true;$('save').disabled=true;
+ $('comparison').style.display='none';frame=null;resultBlob=null;
+ video.onloadedmetadata=()=>{$('info').textContent=f.name+' • '+video.duration.toFixed(1)+' s • '+video.videoWidth+' × '+video.videoHeight+' • '+(f.size/1048576).toFixed(2)+' MB';$('capture').disabled=false};
+ video.onerror=()=>say('Não foi possível abrir este vídeo. Tente MP4 ou MOV.');
+};
+$('capture').onclick=()=>{
+ if(video.readyState<2||!video.videoWidth){say('Aguarde o vídeo carregar.');return}
+ frame=document.createElement('canvas');frame.width=W;frame.height=H;
+ frame.getContext('2d',{willReadFrequently:true}).drawImage(video,0,0,video.videoWidth,video.videoHeight,0,0,W,H);
+ before.width=W;before.height=H;before.getContext('2d').drawImage(frame,0,0);
+ $('run').disabled=false;$('save').disabled=true;$('comparison').style.display='grid';
+ say('Quadro capturado em 480 × 270. Pronto para restaurar.');progress(0);
+};
+async function loadModel(){
+ if(model)return model;
+ if(!navigator.gpu)throw Error('WebGPU não está disponível neste navegador.');
+ if(!await tf.setBackend('webgpu'))throw Error('Não foi possível ativar WebGPU.');
+ await tf.ready();model=await tf.loadGraphModel(MODEL);return model;
+}
+async function infer(m,tileCanvas){
+ const input=tf.tidy(()=>tf.browser.fromPixels(tileCanvas).toFloat().div(255).expandDims(0));
+ let out=null;
+ try{
+  out=m.predict(input);const t=Array.isArray(out)?out[0]:out;
+  const clipped=tf.tidy(()=>t.squeeze([0]).clipByValue(0,1));
+  try{return await tf.browser.toPixels(clipped)}finally{clipped.dispose()}
+ }finally{dispose(out);input.dispose()}
+}
+$('run').onclick=async()=>{
+ if(!frame||busy)return;busy=true;$('run').disabled=true;$('save').disabled=true;progress(1);
+ try{
+  say('Ativando WebGPU e carregando o modelo...');
+  const m=await loadModel();
+  const padded=document.createElement('canvas');padded.width=512;padded.height=320;
+  const pctx=padded.getContext('2d',{willReadFrequently:true});
+  pctx.drawImage(frame,0,0);
+  pctx.drawImage(frame,W-1,0,1,H,W,0,32,H);
+  pctx.drawImage(frame,0,H-1,W,1,0,H,W,50);
+  pctx.drawImage(frame,W-1,H-1,1,1,W,H,32,50);
+  after.width=1920;after.height=1080;
+  const outctx=after.getContext('2d',{alpha:false});
+  const cols=8,rows=5,total=cols*rows;let done=0;
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+   const tile=document.createElement('canvas');tile.width=TILE;tile.height=TILE;
+   tile.getContext('2d').drawImage(padded,x*TILE,y*TILE,TILE,TILE,0,0,TILE,TILE);
+   const pixels=await infer(m,tile);
+   const imageData=new ImageData(pixels,TILE*4,TILE*4);
+   const high=document.createElement('canvas');high.width=TILE*4;high.height=TILE*4;
+   high.getContext('2d').putImageData(imageData,0,0);
+   outctx.drawImage(high,x*TILE*4,y*TILE*4);
+   done++;progress(done/total*100);say('Restaurando blocos: '+done+' de '+total+'.');
+  }
+  const cropped=document.createElement('canvas');cropped.width=1920;cropped.height=1080;
+  cropped.getContext('2d').drawImage(after,0,0,1920,1080,0,0,1920,1080);
+  after.width=1920;after.height=1080;after.getContext('2d').drawImage(cropped,0,0);
+  resultBlob=await new Promise(resolve=>after.toBlob(resolve,'image/png'));
+  if(!resultBlob)throw Error('O navegador não conseguiu criar o PNG.');
+  $('comparison').style.display='grid';$('save').disabled=false;
+  say('Concluído! Confira principalmente emendas dos blocos e detalhes de rostos/objetos. Resultado PNG: '+(resultBlob.size/1048576).toFixed(2)+' MB.');
+ }catch(e){console.error(e);say('Falha: '+(e&&e.message?e.message:e));progress(0)}
+ finally{busy=false;$('run').disabled=!frame}
+};
+$('save').onclick=()=>{
+ if(!resultBlob)return;const url=URL.createObjectURL(resultBlob);const a=document.createElement('a');a.href=url;a.download='VideoFix-IA-Lab-1.0.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+window.addEventListener('pagehide',()=>{if(model)try{model.dispose()}catch(e){}});
+</script></body></html>
