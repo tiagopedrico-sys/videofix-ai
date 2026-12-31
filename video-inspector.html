@@ -72,30 +72,37 @@ function readFile(which,file){
 }
 $('fileA').addEventListener('change',e=>readFile('A',e.target.files&&e.target.files[0]));
 $('fileB').addEventListener('change',e=>readFile('B',e.target.files&&e.target.files[0]));
-async function seekFrame(v,t){
- const target=Math.max(0,Math.min(t,Math.max(0,v.duration-0.08)));
- if(v.readyState<2) await new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>reject(new Error('O vídeo demorou para carregar os quadros.')),15000);
-  v.addEventListener('loadeddata',()=>{clearTimeout(timer);resolve()},{once:true});
-  v.addEventListener('error',()=>{clearTimeout(timer);reject(new Error('Falha ao decodificar o vídeo.'))},{once:true});
+async function primeVideo(v){
+ if(v.readyState>=2)return;
+ v.muted=true;v.playsInline=true;
+ try{await v.play()}catch(e){throw new Error('O Safari não conseguiu iniciar a decodificação deste vídeo ('+(e.name||'erro')+').')}
+ await new Promise((resolve,reject)=>{
+  let finished=false;
+  const finish=(err)=>{if(finished)return;finished=true;clearTimeout(timer);v.removeEventListener('loadeddata',onData);v.removeEventListener('error',onError);err?reject(err):resolve()};
+  const onData=()=>finish(),onError=()=>finish(new Error('O Safari não conseguiu decodificar este arquivo de vídeo.'));
+  const timer=setTimeout(()=>finish(new Error('O Safari não entregou nenhum quadro decodificado. Isso pode indicar um codec não compatível com o navegador.')),12000);
+  v.addEventListener('loadeddata',onData,{once:true});v.addEventListener('error',onError,{once:true});
+  if(v.readyState>=2)finish();
  });
+ v.pause();
+}
+async function seekFrame(v,t){
+ await primeVideo(v);
+ const target=Math.max(0,Math.min(t,Math.max(0,v.duration-0.08)));
  if(Math.abs(v.currentTime-target)>0.02){
   await new Promise((resolve,reject)=>{
-   const timer=setTimeout(()=>reject(new Error('Tempo esgotado ao buscar quadro.')),15000);
-   const done=(err)=>{clearTimeout(timer);v.removeEventListener('seeked',onSeek);v.removeEventListener('error',onError);err?reject(err):resolve()};
-   const onSeek=()=>done(),onError=()=>done(new Error('Falha ao decodificar um quadro do vídeo.'));
+   const timer=setTimeout(()=>finish(new Error('Tempo esgotado ao buscar quadro.')),15000);
+   const finish=(err)=>{clearTimeout(timer);v.removeEventListener('seeked',onSeek);v.removeEventListener('error',onError);err?reject(err):resolve()};
+   const onSeek=()=>finish(),onError=()=>finish(new Error('Falha ao decodificar um quadro do vídeo.'));
    v.addEventListener('seeked',onSeek,{once:true});v.addEventListener('error',onError,{once:true});
-   try{v.currentTime=target}catch(e){done(e)}
+   try{v.currentTime=target}catch(e){finish(e)}
   });
  }
- // iOS Safari can fire "seeked" before the decoded frame is ready for canvas.
  if(typeof v.requestVideoFrameCallback==='function'){
-  await new Promise(resolve=>{let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;resolve()}},2500);
+  await new Promise(resolve=>{let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;resolve()}},3000);
    v.requestVideoFrameCallback(()=>{if(!settled){settled=true;clearTimeout(timer);resolve()}});
   });
- }else{
-  await new Promise(resolve=>setTimeout(resolve,350));
- }
+ }else await new Promise(resolve=>setTimeout(resolve,500));
  if(v.videoWidth===0||v.videoHeight===0)throw new Error('O navegador não disponibilizou a imagem deste vídeo.');
 }
 function captureCanvas(v,maxEdge){
