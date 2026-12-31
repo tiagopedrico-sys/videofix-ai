@@ -7,8 +7,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgpu@4.22.0/dist/tf-backend-webgpu.min.js"></script></head><body><main>
 <h1>⚡ VideoFix AI — Laboratório 1.0</h1><p class="sub">Primeiro teste de restauração visual de um quadro inteiro com Real-ESRGAN + WebGPU. Ainda não processa o vídeo completo.</p>
 <section class="card"><h2>1. Escolha e pause o vídeo</h2><label class="btn" for="file">Selecionar vídeo</label><input id="file" type="file" accept="video/*"><video id="video" controls playsinline style="display:none"></video><p id="info" class="status">Escolha um vídeo e pause em um quadro representativo.</p><button id="capture" class="btn" disabled>Capturar quadro</button></section>
-<section class="card"><h2>2. Restaurar com IA</h2><button id="run" class="btn" disabled>Executar restauração</button><div class="bar"><div id="progress" class="fill"></div></div><p id="status" class="status">Aguardando quadro.</p><p class="sub">A amostra é reduzida para 480 × 270, preenchida nas bordas e dividida em blocos de 64 × 64. O modelo gera cada bloco em 4×; o resultado final é recortado para 1920 × 1080. Isso permite avaliar qualidade e emendas antes de tentar um vídeo inteiro.</p></section>
-<section class="card"><h2>3. Comparação</h2><div id="comparison" class="grid" style="display:none"><figure><figcaption>Quadro original (amostra 480 × 270)</figcaption><canvas id="before"></canvas></figure><figure><figcaption>Resultado Real-ESRGAN (4×)</figcaption><canvas id="after"></canvas></figure></div><button id="save" class="btn" disabled>Salvar resultado PNG</button></section>
+<section class="card"><h2>2. Restaurar com IA</h2><button id="run" class="btn" disabled>Executar restauração</button><div class="bar"><div id="progress" class="fill"></div></div><p id="status" class="status">Aguardando quadro.</p><p class="sub">A amostra mantém a proporção original do vídeo e é ajustada para caber em até 480 × 480 pixels. As bordas são preenchidas para formar blocos de 64 × 64; o modelo gera cada bloco em 4× e o resultado é recortado sem deformar a imagem.</p></section>
+<section class="card"><h2>3. Comparação</h2><div id="comparison" class="grid" style="display:none"><figure><figcaption>Quadro original (proporção preservada)</figcaption><canvas id="before"></canvas></figure><figure><figcaption>Resultado Real-ESRGAN (4×)</figcaption><canvas id="after"></canvas></figure></div><button id="save" class="btn" disabled>Salvar resultado PNG</button></section>
 <section class="card"><h2>Observações importantes</h2><p>O teste mede a saída visual montada, não apenas a velocidade. Procure emendas entre blocos, halos, rostos alterados, textura artificial e cintilação não pode ser avaliada em um único quadro. O modelo pode inventar detalhes. O arquivo de vídeo original não é enviado por este código a um servidor.</p><p><a href="./index.html">Voltar ao VideoFix AI</a></p></section>
 </main>
 <script>
@@ -17,7 +17,7 @@ const $=id=>document.getElementById(id);
 const MODEL='https://raw.githubusercontent.com/linmingren/openmodels/main/models/realesrgan/general_fast-64/model.json';
 const video=$('video'), before=$('before'), after=$('after');
 let frame=null, resultBlob=null, busy=false, model=null;
-const TILE=64, W=480, H=270;
+const TILE=64, MAX_SIDE=480; let W=0,H=0,PW=0,PH=0;
 function say(s){$('status').textContent=s}
 function progress(n){$('progress').style.width=Math.max(0,Math.min(100,n))+'%'}
 function dispose(p){if(Array.isArray(p))p.forEach(t=>t.dispose());else if(p)p.dispose()}
@@ -32,11 +32,14 @@ $('file').onchange=()=>{
 };
 $('capture').onclick=()=>{
  if(video.readyState<2||!video.videoWidth){say('Aguarde o vídeo carregar.');return}
+ const scale=Math.min(MAX_SIDE/video.videoWidth,MAX_SIDE/video.videoHeight);
+ W=Math.max(1,Math.round(video.videoWidth*scale));H=Math.max(1,Math.round(video.videoHeight*scale));
+ PW=Math.ceil(W/TILE)*TILE;PH=Math.ceil(H/TILE)*TILE;
  frame=document.createElement('canvas');frame.width=W;frame.height=H;
  frame.getContext('2d',{willReadFrequently:true}).drawImage(video,0,0,video.videoWidth,video.videoHeight,0,0,W,H);
  before.width=W;before.height=H;before.getContext('2d').drawImage(frame,0,0);
  $('run').disabled=false;$('save').disabled=true;$('comparison').style.display='grid';
- say('Quadro capturado em 480 × 270. Pronto para restaurar.');progress(0);
+ say('Quadro capturado sem deformação: '+W+' × '+H+' px. A saída será '+(W*4)+' × '+(H*4)+' px. Pronto para restaurar.');progress(0);
 };
 async function loadModel(){
  if(model)return model;
@@ -58,15 +61,15 @@ $('run').onclick=async()=>{
  try{
   say('Ativando WebGPU e carregando o modelo...');
   const m=await loadModel();
-  const padded=document.createElement('canvas');padded.width=512;padded.height=320;
+  const padded=document.createElement('canvas');padded.width=PW;padded.height=PH;
   const pctx=padded.getContext('2d',{willReadFrequently:true});
   pctx.drawImage(frame,0,0);
-  pctx.drawImage(frame,W-1,0,1,H,W,0,32,H);
-  pctx.drawImage(frame,0,H-1,W,1,0,H,W,50);
-  pctx.drawImage(frame,W-1,H-1,1,1,W,H,32,50);
-  after.width=1920;after.height=1080;
-  const outctx=after.getContext('2d',{alpha:false});
-  const cols=8,rows=5,total=cols*rows;let done=0;
+  if(PW>W)pctx.drawImage(frame,W-1,0,1,H,W,0,PW-W,H);
+  if(PH>H)pctx.drawImage(frame,0,H-1,W,1,0,H,W,PH-H);
+  if(PW>W&&PH>H)pctx.drawImage(frame,W-1,H-1,1,1,W,H,PW-W,PH-H);
+  const cols=PW/TILE,rows=PH/TILE,total=cols*rows;let done=0;
+  const assembled=document.createElement('canvas');assembled.width=PW*4;assembled.height=PH*4;
+  const outctx=assembled.getContext('2d',{alpha:false});
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
    const tile=document.createElement('canvas');tile.width=TILE;tile.height=TILE;
    tile.getContext('2d').drawImage(padded,x*TILE,y*TILE,TILE,TILE,0,0,TILE,TILE);
@@ -77,13 +80,12 @@ $('run').onclick=async()=>{
    outctx.drawImage(high,x*TILE*4,y*TILE*4);
    done++;progress(done/total*100);say('Restaurando blocos: '+done+' de '+total+'.');
   }
-  const cropped=document.createElement('canvas');cropped.width=1920;cropped.height=1080;
-  cropped.getContext('2d').drawImage(after,0,0,1920,1080,0,0,1920,1080);
-  after.width=1920;after.height=1080;after.getContext('2d').drawImage(cropped,0,0);
+  after.width=W*4;after.height=H*4;
+  after.getContext('2d',{alpha:false}).drawImage(assembled,0,0,W*4,H*4,0,0,W*4,H*4);
   resultBlob=await new Promise(resolve=>after.toBlob(resolve,'image/png'));
   if(!resultBlob)throw Error('O navegador não conseguiu criar o PNG.');
   $('comparison').style.display='grid';$('save').disabled=false;
-  say('Concluído! Confira principalmente emendas dos blocos e detalhes de rostos/objetos. Resultado PNG: '+(resultBlob.size/1048576).toFixed(2)+' MB.');
+  say('Concluído! Confira principalmente emendas dos blocos e detalhes de rostos/objetos. Saída: '+after.width+' × '+after.height+' px • PNG: '+(resultBlob.size/1048576).toFixed(2)+' MB.');
  }catch(e){console.error(e);say('Falha: '+(e&&e.message?e.message:e));progress(0)}
  finally{busy=false;$('run').disabled=!frame}
 };
