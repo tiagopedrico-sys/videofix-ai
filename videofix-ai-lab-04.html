@@ -115,7 +115,9 @@ async function upscaleFrame(model,canvas){
       let prediction;
       try{
         prediction=model.predict(input); const tensor=Array.isArray(prediction)?prediction[0]:prediction;
-        const rgb=await tf.browser.toPixels(tensor.squeeze([0]));
+       const clipped=tf.tidy(()=>tensor.squeeze([0]).clipByValue(0,1));
+let rgb;
+try{rgb=await tf.browser.toPixels(clipped);}finally{clipped.dispose();}
         outCtx.putImageData(new ImageData(new Uint8ClampedArray(rgb),tile*scale,tile*scale),x*scale,y*scale);
         if(Array.isArray(prediction))prediction.forEach(t=>t.dispose());else prediction.dispose();
       }finally{input.dispose();}
