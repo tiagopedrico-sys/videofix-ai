@@ -13,7 +13,7 @@ main{width:min(1000px,100%);margin:auto;padding:24px 16px 48px}.brand{display:fl
 label.file{display:block;border:1px dashed #586581;background:#202737;border-radius:13px;padding:15px;margin:10px 0;cursor:pointer}label.file strong{display:block;margin-bottom:4px}label.file span{font-size:12px;color:var(--muted)}input[type=file]{display:none}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.field{flex:1;min-width:220px}.btn{border:0;border-radius:11px;padding:12px 15px;background:var(--accent);color:#10131b;font-weight:800;font-size:14px;cursor:pointer}.btn.secondary{background:#303a50;color:var(--text)}.btn:disabled{opacity:.4;cursor:not-allowed}
 select{background:#202737;color:white;border:1px solid #46516a;border-radius:10px;padding:11px;width:100%;font-size:14px}.status{white-space:pre-wrap;color:var(--muted);font-size:13px;line-height:1.55}.pill{display:inline-block;border-radius:999px;padding:6px 10px;background:#2a3243;color:#dce3f5;font-size:12px;font-weight:700}.good{color:var(--good)}.warn{color:var(--warn)}.progress{height:8px;border-radius:20px;background:#30394b;overflow:hidden;margin-top:10px}.bar{height:100%;width:0;background:linear-gradient(90deg,#788cff,#70d6a2);transition:width .15s}
-video{display:none}.note{background:#27263a;border:1px solid #4b4771;color:#d6d3ff;border-radius:12px;padding:12px;font-size:12px;line-height:1.55}.preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.preview img{width:100%;border-radius:9px;background:#080a10;border:1px solid #343d50}.preview figure{margin:0;min-width:0}.preview figcaption{font-size:12px;color:var(--muted);margin:5px 0 0}.hidden{display:none!important}.foot{text-align:center;color:#7f899b;font-size:11px;margin-top:24px}
+video{position:fixed;left:-20px;top:0;width:4px;height:4px;opacity:.01;pointer-events:none}.note{background:#27263a;border:1px solid #4b4771;color:#d6d3ff;border-radius:12px;padding:12px;font-size:12px;line-height:1.55}.preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.preview img{width:100%;border-radius:9px;background:#080a10;border:1px solid #343d50}.preview figure{margin:0;min-width:0}.preview figcaption{font-size:12px;color:var(--muted);margin:5px 0 0}.hidden{display:none!important}.foot{text-align:center;color:#7f899b;font-size:11px;margin-top:24px}
 @media(max-width:620px){.preview{grid-template-columns:1fr}.card{padding:14px}}
 </style>
 </head>
@@ -73,14 +73,30 @@ function readFile(which,file){
 $('fileA').addEventListener('change',e=>readFile('A',e.target.files&&e.target.files[0]));
 $('fileB').addEventListener('change',e=>readFile('B',e.target.files&&e.target.files[0]));
 async function seekFrame(v,t){
- return new Promise((resolve,reject)=>{
-  let done=false;const timer=setTimeout(()=>finish(new Error('Tempo esgotado ao buscar quadro.')),12000);
-  function finish(err){if(done)return;done=true;clearTimeout(timer);v.removeEventListener('seeked',onSeek);v.removeEventListener('error',onError);err?reject(err):resolve();}
-  function onSeek(){finish()}
-  function onError(){finish(new Error('Falha ao decodificar um quadro do vídeo.'))}
-  v.addEventListener('seeked',onSeek,{once:true});v.addEventListener('error',onError,{once:true});
-  try{v.currentTime=Math.max(0,Math.min(t,Math.max(0,v.duration-0.04)));if(Math.abs(v.currentTime-t)<0.015&&v.readyState>=2)finish()}catch(e){finish(e)}
+ const target=Math.max(0,Math.min(t,Math.max(0,v.duration-0.08)));
+ if(v.readyState<2) await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(new Error('O vídeo demorou para carregar os quadros.')),15000);
+  v.addEventListener('loadeddata',()=>{clearTimeout(timer);resolve()},{once:true});
+  v.addEventListener('error',()=>{clearTimeout(timer);reject(new Error('Falha ao decodificar o vídeo.'))},{once:true});
  });
+ if(Math.abs(v.currentTime-target)>0.02){
+  await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(new Error('Tempo esgotado ao buscar quadro.')),15000);
+   const done=(err)=>{clearTimeout(timer);v.removeEventListener('seeked',onSeek);v.removeEventListener('error',onError);err?reject(err):resolve()};
+   const onSeek=()=>done(),onError=()=>done(new Error('Falha ao decodificar um quadro do vídeo.'));
+   v.addEventListener('seeked',onSeek,{once:true});v.addEventListener('error',onError,{once:true});
+   try{v.currentTime=target}catch(e){done(e)}
+  });
+ }
+ // iOS Safari can fire "seeked" before the decoded frame is ready for canvas.
+ if(typeof v.requestVideoFrameCallback==='function'){
+  await new Promise(resolve=>{let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;resolve()}},2500);
+   v.requestVideoFrameCallback(()=>{if(!settled){settled=true;clearTimeout(timer);resolve()}});
+  });
+ }else{
+  await new Promise(resolve=>setTimeout(resolve,350));
+ }
+ if(v.videoWidth===0||v.videoHeight===0)throw new Error('O navegador não disponibilizou a imagem deste vídeo.');
 }
 function captureCanvas(v,maxEdge){
  const scale=Math.min(1,maxEdge/Math.max(v.videoWidth,v.videoHeight));
