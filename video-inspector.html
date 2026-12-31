@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131b">
+<title>VideoFix AI — Comparador de quadros</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1017;--panel:#171c27;--text:#f5f7fb;--muted:#a9b2c4;--line:#30394b;--accent:#9aa9ff;--good:#70d6a2;--warn:#ffd27a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 10% -10%,#26345a 0%,transparent 60%),var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);min-height:100vh}
+main{width:min(1000px,100%);margin:auto;padding:24px 16px 48px}.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#788cff,#9b6cff);display:grid;place-items:center;font-size:23px}.eyebrow{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:#bdc7ff;font-weight:800}h1{font-size:25px;margin:3px 0}.sub{color:var(--muted);line-height:1.55;margin:15px 0 20px}
+.card{background:linear-gradient(180deg,#1a202d,#141923);border:1px solid var(--line);border-radius:18px;padding:17px;margin:14px 0}.card h2{font-size:17px;margin:0 0 12px}
+label.file{display:block;border:1px dashed #586581;background:#202737;border-radius:13px;padding:15px;margin:10px 0;cursor:pointer}label.file strong{display:block;margin-bottom:4px}label.file span{font-size:12px;color:var(--muted)}input[type=file]{display:none}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.field{flex:1;min-width:220px}.btn{border:0;border-radius:11px;padding:12px 15px;background:var(--accent);color:#10131b;font-weight:800;font-size:14px;cursor:pointer}.btn.secondary{background:#303a50;color:var(--text)}.btn:disabled{opacity:.4;cursor:not-allowed}
+select{background:#202737;color:white;border:1px solid #46516a;border-radius:10px;padding:11px;width:100%;font-size:14px}.status{white-space:pre-wrap;color:var(--muted);font-size:13px;line-height:1.55}.pill{display:inline-block;border-radius:999px;padding:6px 10px;background:#2a3243;color:#dce3f5;font-size:12px;font-weight:700}.good{color:var(--good)}.warn{color:var(--warn)}.progress{height:8px;border-radius:20px;background:#30394b;overflow:hidden;margin-top:10px}.bar{height:100%;width:0;background:linear-gradient(90deg,#788cff,#70d6a2);transition:width .15s}
+video{display:none}.note{background:#27263a;border:1px solid #4b4771;color:#d6d3ff;border-radius:12px;padding:12px;font-size:12px;line-height:1.55}.preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.preview img{width:100%;border-radius:9px;background:#080a10;border:1px solid #343d50}.preview figure{margin:0;min-width:0}.preview figcaption{font-size:12px;color:var(--muted);margin:5px 0 0}.hidden{display:none!important}.foot{text-align:center;color:#7f899b;font-size:11px;margin-top:24px}
+@media(max-width:620px){.preview{grid-template-columns:1fr}.card{padding:14px}}
+</style>
+</head>
+<body><main>
+<header class="brand"><div class="logo">✦</div><div><div class="eyebrow">ferramenta local • sem envio</div><h1>VideoFix AI — Comparador</h1></div></header>
+<p class="sub">Extrai quadros de dois vídeos no próprio navegador e monta uma única imagem comparativa para análise. Os vídeos não são enviados para nenhum servidor.</p>
+
+<section class="card">
+<h2>1. Selecione os dois vídeos</h2>
+<label class="file"><strong>Vídeo A — original perfeito (Stitch)</strong><span>Escolha o vídeo-base em alta qualidade (MP4/MOV).</span><input id="fileA" type="file" accept="video/*"></label>
+<p id="infoA" class="status">Nenhum vídeo selecionado.</p>
+<label class="file"><strong>Vídeo B — versão YouTube Create</strong><span>Escolha o vídeo que contém o produto que queremos aproveitar.</span><input id="fileB" type="file" accept="video/*"></label>
+<p id="infoB" class="status">Nenhum vídeo selecionado.</p>
+</section>
+
+<section class="card">
+<h2>2. Configurar amostragem</h2>
+<div class="row">
+<div class="field"><label for="count" class="status">Quantidade de quadros por vídeo</label><select id="count"><option value="6">6 quadros</option><option value="8" selected>8 quadros</option><option value="10">10 quadros</option><option value="12">12 quadros</option><option value="16">16 quadros</option></select></div>
+<div class="field"><label for="edge" class="status">Tamanho máximo de cada quadro</label><select id="edge"><option value="320">320 px — arquivo menor</option><option value="480" selected>480 px — recomendado</option><option value="640">640 px — mais detalhes</option></select></div>
+</div>
+<p class="note">Os quadros serão capturados em pontos equivalentes da duração (0%, 10%, 20%...). Isso facilita comparar as cenas mesmo que os vídeos tenham durações ligeiramente diferentes. O primeiro e o último instante são evitados para reduzir quadros pretos de início/fim.</p>
+<button id="run" class="btn" disabled>Extrair e comparar quadros</button>
+<div class="progress"><div id="bar" class="bar"></div></div>
+<p id="status" class="status">Selecione os dois vídeos para começar.</p>
+</section>
+
+<section id="results" class="card hidden">
+<h2>3. Resultado da análise</h2>
+<p id="summary" class="status"></p>
+<div class="row"><button id="saveSheet" class="btn" disabled>Salvar imagem comparativa PNG</button><button id="saveA" class="btn secondary" disabled>Baixar quadros do Stitch</button><button id="saveB" class="btn secondary" disabled>Baixar quadros do YouTube Create</button></div>
+<div id="preview" class="preview" style="margin-top:14px"></div>
+</section>
+<p class="foot">VideoFix AI • Comparador local • Os arquivos originais nunca são alterados</p>
+<video id="videoA" muted playsinline preload="metadata"></video><video id="videoB" muted playsinline preload="metadata"></video>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const state={A:null,B:null,framesA:[],framesB:[],sheet:null,urls:[]};
+function setStatus(s){$('status').textContent=s}
+function setProgress(n){$('bar').style.width=Math.max(0,Math.min(100,n))+'%'}
+function fmt(n){return Number(n).toFixed(2)}
+function revokeAll(){for(const u of state.urls)URL.revokeObjectURL(u);state.urls=[]}
+function readFile(which,file){
+ if(!file)return;
+ const v=$('video'+which);if(v.src)URL.revokeObjectURL(v.src);
+ const url=URL.createObjectURL(file);state.urls.push(url);v.src=url;state[which]={file,url,meta:null};
+ v.onloadedmetadata=()=>{
+  const m={duration:v.duration,width:v.videoWidth,height:v.videoHeight,size:file.size,name:file.name};
+  state[which].meta=m;
+  $('info'+which).textContent=file.name+'\n'+fmt(m.duration)+' s • '+m.width+' × '+m.height+' • '+(m.size/1048576).toFixed(2)+' MB';
+  $('run').disabled=!(state.A&&state.B&&state.A.meta&&state.B.meta);
+ };
+ v.onerror=()=>{$('info'+which).textContent='Não foi possível ler este vídeo. Tente MP4 ou MOV.';state[which]=null;$('run').disabled=true};
+}
+$('fileA').addEventListener('change',e=>readFile('A',e.target.files&&e.target.files[0]));
+$('fileB').addEventListener('change',e=>readFile('B',e.target.files&&e.target.files[0]));
+async function seekFrame(v,t){
+ return new Promise((resolve,reject)=>{
+  let done=false;const timer=setTimeout(()=>finish(new Error('Tempo esgotado ao buscar quadro.')),12000);
+  function finish(err){if(done)return;done=true;clearTimeout(timer);v.removeEventListener('seeked',onSeek);v.removeEventListener('error',onError);err?reject(err):resolve();}
+  function onSeek(){finish()}
+  function onError(){finish(new Error('Falha ao decodificar um quadro do vídeo.'))}
+  v.addEventListener('seeked',onSeek,{once:true});v.addEventListener('error',onError,{once:true});
+  try{v.currentTime=Math.max(0,Math.min(t,Math.max(0,v.duration-0.04)));if(Math.abs(v.currentTime-t)<0.015&&v.readyState>=2)finish()}catch(e){finish(e)}
+ });
+}
+function captureCanvas(v,maxEdge){
+ const scale=Math.min(1,maxEdge/Math.max(v.videoWidth,v.videoHeight));
+ const w=Math.max(1,Math.round(v.videoWidth*scale)),h=Math.max(1,Math.round(v.videoHeight*scale));
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ c.getContext('2d',{alpha:false}).drawImage(v,0,0,w,h);return c;
+}
+async function captureSet(which,count,maxEdge){
+ const v=$('video'+which),duration=state[which].meta.duration,arr=[];
+ for(let i=0;i<count;i++){
+  const pct=count===1?0.5:i/(count-1);
+  const t=Math.max(0,Math.min(duration-0.05,duration*(0.03+pct*0.94)));
+  await seekFrame(v,t);
+  arr.push({canvas:captureCanvas(v,maxEdge),time:t,pct:Math.round(pct*100)});
+  setProgress((which==='A'?0:50)+(i+1)/count*50);
+  setStatus('Extraindo '+(which==='A'?'Stitch':'YouTube Create')+': quadro '+(i+1)+' de '+count+'...');
+ }
+ return arr;
+}
+function drawContained(ctx,canvas,x,y,w,h){
+ const s=Math.min(w/canvas.width,h/canvas.height),dw=canvas.width*s,dh=canvas.height*s;
+ ctx.fillStyle='#090c13';ctx.fillRect(x,y,w,h);ctx.drawImage(canvas,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+}
+function makeSheet(a,b){
+ const count=a.length,cellW=480,cellH=330,gap=18,headH=70,margin=22;
+ const width=margin*2+cellW*2+gap,height=margin*2+headH+count*(cellH+gap);
+ const c=document.createElement('canvas');c.width=width;c.height=height;const ctx=c.getContext('2d');
+ ctx.fillStyle='#101522';ctx.fillRect(0,0,width,height);
+ ctx.fillStyle='#f5f7fb';ctx.font='bold 27px Arial';ctx.fillText('VIDEOFIX AI — COMPARAÇÃO DE QUADROS',margin,margin+26);
+ ctx.fillStyle='#a9b2c4';ctx.font='16px Arial';ctx.fillText('Stitch original  ×  YouTube Create • alinhamento por porcentagem da duração',margin,margin+52);
+ for(let i=0;i<count;i++){
+  const y=margin+headH+i*(cellH+gap),x1=margin,x2=margin+cellW+gap;
+  ctx.fillStyle='#202b40';ctx.fillRect(x1,y,cellW,cellH);ctx.fillRect(x2,y,cellW,cellH);
+  ctx.fillStyle='#dce3f5';ctx.font='bold 17px Arial';ctx.fillText('STITCH ORIGINAL • '+fmt(a[i].time)+' s',x1+12,y+24);
+  ctx.fillText('YOUTUBE CREATE • '+fmt(b[i].time)+' s',x2+12,y+24);
+  drawContained(ctx,a[i].canvas,x1+8,y+34,cellW-16,cellH-44);
+  drawContained(ctx,b[i].canvas,x2+8,y+34,cellW-16,cellH-44);
+  ctx.fillStyle='#a9b2c4';ctx.font='12px Arial';ctx.fillText('Ponto '+(i+1)+' • '+a[i].pct+'%',x1+12,y+cellH-5);
+  ctx.fillText('Ponto '+(i+1)+' • '+b[i].pct+'%',x2+12,y+cellH-5);
+ }
+ return c;
+}
+function downloadCanvas(c,name){c.toBlob(blob=>{if(!blob)return;const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)},'image/png')}
+function downloadFrames(arr,prefix){arr.forEach((f,i)=>downloadCanvas(f.canvas,prefix+'-'+String(i+1).padStart(2,'0')+'.png'))}
+$('run').addEventListener('click',async()=>{
+ if(!state.A?.meta||!state.B?.meta)return;
+ $('run').disabled=true;$('saveSheet').disabled=true;$('saveA').disabled=true;$('saveB').disabled=true;
+ $('results').classList.remove('hidden');$('preview').innerHTML='';setProgress(0);
+ try{
+  const count=Number($('count').value),edge=Number($('edge').value);
+  state.framesA=await captureSet('A',count,edge);
+  state.framesB=await captureSet('B',count,edge);
+  state.sheet=makeSheet(state.framesA,state.framesB);
+  const url=state.sheet.toDataURL('image/png');
+  const img=document.createElement('img');img.src=url;img.alt='Folha comparativa dos quadros dos dois vídeos';img.style.gridColumn='1 / -1';$('preview').appendChild(img);
+  $('summary').textContent='Stitch: '+state.A.meta.width+' × '+state.A.meta.height+' px, '+fmt(state.A.meta.duration)+' s.\nYouTube Create: '+state.B.meta.width+' × '+state.B.meta.height+' px, '+fmt(state.B.meta.duration)+' s.\nForam extraídos '+count+' quadros de cada vídeo. A imagem comparativa contém '+(count*2)+' quadros.';
+  $('saveSheet').disabled=false;$('saveA').disabled=false;$('saveB').disabled=false;
+  setProgress(100);setStatus('Concluído! Salve a imagem comparativa PNG. Ela é o arquivo mais importante para enviar aqui e começarmos a análise visual.');
+ }catch(e){console.error(e);setStatus('Não foi possível concluir: '+(e.message||e)+'. Tente novamente com MP4 ou MOV.');}
+ finally{$('run').disabled=false}
+});
+$('saveSheet').onclick=()=>{if(state.sheet)downloadCanvas(state.sheet,'VideoFix-comparacao-Stitch-YouTubeCreate.png')};
+$('saveA').onclick=()=>downloadFrames(state.framesA,'Stitch-quadro');
+$('saveB').onclick=()=>downloadFrames(state.framesB,'YouTubeCreate-quadro');
+</script></body></html>
