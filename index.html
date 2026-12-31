@@ -1,126 +1,23 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#10131b">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>VideoFix AI — Protótipo 0.1</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10131b"><meta name="apple-mobile-web-app-capable" content="yes"><title>VideoFix AI — Teste de IA 0.2</title>
 <style>
-:root{color-scheme:dark;--bg:#0d1017;--panel:#171c27;--panel2:#202737;--text:#f5f7fb;--muted:#a9b2c4;--line:#30394b;--accent:#8b9cff;--good:#70d6a2;--warn:#ffd27a;--bad:#ff8b8b}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 10% -10%,#26345a 0%,transparent 60%),var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);min-height:100vh}
-main{width:min(720px,100%);margin:0 auto;padding:28px 17px 42px}.brand{display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#788cff,#9b6cff);display:grid;place-items:center;font-size:24px;box-shadow:0 8px 28px #637cff35}.eyebrow{color:#bdc7ff;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}.brand h1{font-size:26px;margin:3px 0 0}.sub{color:var(--muted);line-height:1.5;margin:17px 0 22px}.card{background:linear-gradient(180deg,#1a202d,#141923);border:1px solid var(--line);border-radius:20px;padding:17px;margin:14px 0;box-shadow:0 15px 40px #0002}.card h2{font-size:17px;margin:0 0 12px}.picker{border:1px dashed #66739a;border-radius:16px;background:#171f31;padding:20px 14px;text-align:center}.picker .big{font-size:32px}.picker p{color:var(--muted);font-size:13px;margin:8px 0 14px}.btn{border:0;border-radius:12px;padding:13px 17px;background:var(--accent);color:#0d1120;font-weight:800;font-size:15px;display:inline-block}.btn.secondary{background:#303a50;color:var(--text)}input[type=file]{display:none}video{width:100%;max-height:360px;background:#05070a;border-radius:14px;margin-top:13px}.hidden{display:none!important}.status{font-size:13px;color:var(--muted);line-height:1.5}.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 10px;background:#2a3243;color:#dce3f5;font-size:12px;font-weight:700}.pill.good{background:#17392d;color:#9af0c1}.pill.warn{background:#45351b;color:#ffdc9d}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.metric{background:var(--panel2);border-radius:12px;padding:11px}.metric small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.metric strong{font-size:14px;overflow-wrap:anywhere}.checks{display:grid;gap:9px}.check{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:9px 0;font-size:13px}.check:last-child{border:0}.check span:first-child{color:#dfe5f1}.result{font-weight:750;font-size:12px;text-align:right}.goodtxt{color:var(--good)}.warntxt{color:var(--warn)}.badtxt{color:var(--bad)}.note{background:#27263a;border:1px solid #4b4771;color:#d6d3ff;border-radius:12px;padding:12px;font-size:12px;line-height:1.55}.foot{color:#7f899b;font-size:11px;line-height:1.5;text-align:center;margin-top:22px}.tiny{font-size:11px;color:var(--muted)}
-</style>
-</head>
-<body>
-<main>
-  <header class="brand"><div class="logo">✦</div><div><div class="eyebrow">laboratório de vídeo</div><h1>VideoFix AI</h1></div></header>
-  <p class="sub">Protótipo 0.1 — primeiro vamos verificar se seu iPhone consegue abrir o vídeo e disponibilizar os recursos necessários para a restauração.</p>
-
-  <section class="card">
-    <h2>1. Escolha um vídeo de teste</h2>
-    <div class="picker" id="dropArea">
-      <div class="big">🎞️</div>
-      <p>Escolha um MP4 de até 10 segundos.<br>O arquivo fica no seu aparelho nesta etapa.</p>
-      <label class="btn" for="videoFile">Selecionar vídeo</label>
-      <input id="videoFile" type="file" accept="video/mp4,video/*">
-    </div>
-    <div id="videoArea" class="hidden">
-      <video id="preview" controls playsinline></video>
-      <div class="grid" style="margin-top:10px">
-        <div class="metric"><small>Duração</small><strong id="duration">—</strong></div>
-        <div class="metric"><small>Resolução</small><strong id="resolution">—</strong></div>
-        <div class="metric"><small>Tamanho</small><strong id="filesize">—</strong></div>
-        <div class="metric"><small>Formato informado</small><strong id="filetype">—</strong></div>
-      </div>
-    </div>
-    <p id="fileMessage" class="status" aria-live="polite">Nenhum vídeo selecionado.</p>
-  </section>
-
-  <section class="card">
-    <h2>2. Verificar recursos do iPhone</h2>
-    <div class="checks" id="checks">
-      <div class="check"><span>Leitura de vídeo no navegador</span><span class="result">Aguardando</span></div>
-      <div class="check"><span>WebGL 2 (aceleração gráfica)</span><span class="result">Aguardando</span></div>
-      <div class="check"><span>WebGPU (IA acelerada)</span><span class="result">Aguardando</span></div>
-      <div class="check"><span>VideoDecoder (ler quadros)</span><span class="result">Aguardando</span></div>
-      <div class="check"><span>VideoEncoder (montar o vídeo)</span><span class="result">Aguardando</span></div>
-    </div>
-    <button class="btn secondary" id="runCheck" style="width:100%;margin-top:14px">Verificar meu aparelho</button>
-    <p id="checkMessage" class="status" aria-live="polite" style="margin-bottom:0">Toque para fazer o diagnóstico. A verificação não envia seu vídeo.</p>
-  </section>
-
-  <section class="card">
-    <h2>3. Próxima etapa</h2>
-    <div class="note"><strong>Importante:</strong> esta versão ainda não aplica IA nem altera o vídeo. Ela é um teste de compatibilidade. Depois de confirmar que o Safari consegue ler e processar os quadros, vamos integrar o modelo de restauração e a exportação.</div>
-  </section>
-  <p class="foot">VideoFix AI • Protótipo 0.1<br>O vídeo selecionado é usado apenas para pré-visualização local. Esta página não faz upload do arquivo.</p>
-</main>
-<script>
-(() => {
-  const $ = id => document.getElementById(id);
-  let currentUrl = null;
-  const fileInput = $('videoFile');
-  const preview = $('preview');
-  const fileMessage = $('fileMessage');
-  const formatBytes = n => n < 1024*1024 ? (n/1024).toFixed(0)+' KB' : (n/1024/1024).toFixed(2)+' MB';
-  const fmtDuration = s => { if (!Number.isFinite(s)) return '—'; const m=Math.floor(s/60), sec=(s%60).toFixed(1); return `${m}:${sec.padStart(4,'0')} s`; };
-
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files && fileInput.files[0];
-    if (!file) return;
-    if (currentUrl) URL.revokeObjectURL(currentUrl);
-    currentUrl = URL.createObjectURL(file);
-    preview.src = currentUrl;
-    $('videoArea').classList.remove('hidden');
-    $('filesize').textContent = formatBytes(file.size);
-    $('filetype').textContent = file.type || 'não identificado';
-    $('duration').textContent = 'Lendo…';
-    $('resolution').textContent = 'Lendo…';
-    fileMessage.textContent = 'Arquivo aberto localmente. Ainda não foi enviado para nenhum servidor.';
-    preview.onloadedmetadata = () => {
-      $('duration').textContent = fmtDuration(preview.duration);
-      $('resolution').textContent = `${preview.videoWidth} × ${preview.videoHeight}`;
-      const issues=[];
-      if (preview.duration > 10.05) issues.push('o vídeo passa de 10 segundos');
-      if (!file.type.includes('mp4') && !file.name.toLowerCase().endsWith('.mp4')) issues.push('o arquivo não parece ser MP4');
-      fileMessage.textContent = issues.length ? 'Vídeo carregado, mas para nosso primeiro teste: '+issues.join('; ')+'.' : 'Vídeo carregado. Está dentro do limite de 10 segundos para nosso teste.';
-    };
-    preview.onerror = () => { fileMessage.textContent = 'O Safari não conseguiu abrir este vídeo. Tente um MP4 H.264.'; };
-  });
-
-  function setCheck(index, text, kind='warn') {
-    const row = $('checks').children[index];
-    const el = row.querySelector('.result');
-    el.textContent = text;
-    el.className = 'result ' + (kind==='good'?'goodtxt':kind==='bad'?'badtxt':'warntxt');
-  }
-  async function checkDevice() {
-    $('runCheck').disabled = true;
-    $('runCheck').textContent = 'Verificando…';
-    $('checkMessage').textContent = 'Consultando os recursos disponíveis no navegador.';
-    setCheck(0, 'Verificando…'); setCheck(1,'Verificando…'); setCheck(2,'Verificando…'); setCheck(3,'Verificando…'); setCheck(4,'Verificando…');
-    const videoOk = document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"') !== '';
-    setCheck(0, videoOk ? 'MP4/H.264 reconhecido' : 'H.264 não confirmado', videoOk?'good':'warn');
-    let glOk=false;
-    try { const c=document.createElement('canvas'); glOk=!!(c.getContext('webgl2') || c.getContext('webgl')); } catch(e) {}
-    setCheck(1, glOk?'Disponível':'Não disponível', glOk?'good':'bad');
-    let gpuOk=false;
-    try { if ('gpu' in navigator && navigator.gpu) { const adapter=await navigator.gpu.requestAdapter(); gpuOk=!!adapter; } } catch(e) {}
-    setCheck(2, gpuOk?'Adaptador encontrado':'Não disponível neste navegador', gpuOk?'good':'warn');
-    const decoderOk = typeof window.VideoDecoder !== 'undefined';
-    setCheck(3, decoderOk?'API disponível':'API não disponível', decoderOk?'good':'warn');
-    const encoderOk = typeof window.VideoEncoder !== 'undefined';
-    setCheck(4, encoderOk?'API disponível':'API não disponível', encoderOk?'good':'warn');
-    const core = videoOk && (glOk || gpuOk) && decoderOk && encoderOk;
-    $('checkMessage').textContent = core ? 'Ótimo: o navegador oferece os recursos básicos que precisamos testar na próxima etapa. Isso ainda não garante velocidade nem compatibilidade total do modelo.' : 'Temos algumas limitações no navegador. Ainda podemos avaliar alternativas ou um fluxo híbrido, mas não vamos integrar o modelo antes de resolver isso.';
-    $('runCheck').disabled = false;
-    $('runCheck').textContent = 'Verificar novamente';
-  }
-  $('runCheck').addEventListener('click', checkDevice);
-  window.addEventListener('pagehide', () => { if(currentUrl) URL.revokeObjectURL(currentUrl); });
-})();
-</script>
-</body>
-</html>
+:root{color-scheme:dark;--bg:#0d1017;--panel:#171c27;--panel2:#202737;--text:#f5f7fb;--muted:#a9b2c4;--line:#30394b;--accent:#9aa9ff;--good:#70d6a2;--warn:#ffd27a;--bad:#ff8b8b}*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 10% -10%,#26345a 0%,transparent 60%),var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);min-height:100vh}main{width:min(760px,100%);margin:auto;padding:25px 16px 45px}.brand{display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#788cff,#9b6cff);display:grid;place-items:center;font-size:24px}.eyebrow{color:#bdc7ff;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}.brand h1{font-size:26px;margin:3px 0}.sub{color:var(--muted);line-height:1.5;margin:15px 0 20px}.card{background:linear-gradient(180deg,#1a202d,#141923);border:1px solid var(--line);border-radius:20px;padding:17px;margin:14px 0}.card h2{font-size:17px;margin:0 0 12px}.btn{border:0;border-radius:12px;padding:13px 16px;background:var(--accent);color:#0d1120;font-weight:800;font-size:15px;display:inline-block}.btn.secondary{background:#303a50;color:var(--text)}.btn:disabled{opacity:.45}input[type=file]{display:none}video{width:100%;max-height:330px;background:#05070a;border-radius:14px;margin-top:12px}.previewgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.previewbox{background:#090d14;border:1px solid var(--line);border-radius:13px;padding:9px;min-width:0}.previewbox b{font-size:12px;display:block;margin-bottom:7px}.previewbox canvas{width:100%;height:auto;display:block;background:#05070a;border-radius:8px}.muted{color:var(--muted);font-size:12px;line-height:1.5}.status{font-size:13px;line-height:1.5;color:var(--muted);margin:10px 0 0;white-space:pre-wrap}.pill{display:inline-block;border-radius:999px;padding:6px 10px;background:#2a3243;color:#dce3f5;font-size:12px;font-weight:700}.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.select{background:#202737;color:white;border:1px solid #46516a;border-radius:10px;padding:11px;width:100%;font-size:14px}.note{background:#27263a;border:1px solid #4b4771;color:#d6d3ff;border-radius:12px;padding:12px;font-size:12px;line-height:1.55}.foot{text-align:center;color:#7f899b;font-size:11px;line-height:1.5;margin-top:22px}
+</style></head><body><main>
+<header class="brand"><div class="logo">✦</div><div><div class="eyebrow">laboratório de vídeo</div><h1>VideoFix AI</h1></div></header>
+<p class="sub">Versão 0.2 — primeiro teste real do mecanismo de IA no iPhone. Nesta etapa vamos aprimorar um quadro do vídeo, não o vídeo inteiro ainda.</p>
+<section class="card"><h2>1. Escolha um vídeo curto</h2><label class="btn" for="file">Selecionar vídeo</label><input id="file" type="file" accept="video/mp4,video/*"><video id="video" controls playsinline class="hidden"></video><p id="fileinfo" class="status">Nenhum vídeo selecionado. Para este teste, use um MP4 de até 10 segundos.</p></section>
+<section class="card"><h2>2. Escolha o modelo</h2><select id="model" class="select"><option value="websr/cnn-s">Rápido — CNN-S (2×)</option><option value="websr/gan-s">Mais detalhado — GAN-S (2×, mais pesado)</option></select><p class="muted">CNN-S prioriza velocidade. GAN-S foi pensado para imagens de cenas reais e exige mais da GPU. O primeiro carregamento baixa os pesos do modelo.</p></section>
+<section class="card"><h2>3. Comparar um quadro</h2><div class="row"><button class="btn" id="run" disabled>Testar IA neste quadro</button><span id="state" class="pill">Aguardando vídeo</span></div><p id="progress" class="status">O vídeo permanece no aparelho. A página baixa apenas a biblioteca e os pesos públicos do modelo.</p><div class="previewgrid" style="margin-top:14px"><div class="previewbox"><b>Original</b><canvas id="original" width="320" height="568"></canvas></div><div class="previewbox"><b>Com IA</b><canvas id="enhanced" width="320" height="568"></canvas></div></div></section>
+<section class="card"><h2>O que esta versão faz</h2><div class="note"><b>Limite honesto da versão 0.2:</b> processa um único quadro para verificar qualidade e velocidade no Safari. Ainda não exporta o vídeo completo nem preserva o áudio. Se o teste funcionar, a próxima etapa será automatizar os quadros e remontar o MP4.</div></section>
+<p class="foot">VideoFix AI • Protótipo 0.2 • Processamento local do quadro selecionado</p></main>
+<script type="module">
+const $=id=>document.getElementById(id);const video=$('video');let fileUrl=null;let websrModule=null;let gpuDevice=null;
+const waitEvent=(el,name)=>new Promise((resolve,reject)=>{const ok=()=>{clean();resolve()};const fail=()=>{clean();reject(new Error('Não foi possível ler o vídeo.'))};const clean=()=>{el.removeEventListener(name,ok);el.removeEventListener('error',fail)};el.addEventListener(name,ok,{once:true});el.addEventListener('error',fail,{once:true})});
+$('file').addEventListener('change',async()=>{const f=$('file').files?.[0];if(!f)return;if(fileUrl)URL.revokeObjectURL(fileUrl);fileUrl=URL.createObjectURL(f);video.src=fileUrl;video.classList.remove('hidden');$('run').disabled=true;$('state').textContent='Lendo vídeo';try{await waitEvent(video,'loadedmetadata');$('fileinfo').textContent=`${f.name}\n${video.duration.toFixed(1)} s • ${video.videoWidth} × ${video.videoHeight} • ${(f.size/1048576).toFixed(2)} MB`;if(video.duration>10.05)throw new Error('Para este primeiro teste, escolha um vídeo de até 10 segundos.');video.currentTime=Math.min(1,Math.max(0,video.duration/3));await waitEvent(video,'seeked');drawOriginal();$('run').disabled=false;$('state').textContent='Vídeo pronto';$('state').className='pill good';}catch(e){$('fileinfo').textContent=e.message;$('state').textContent='Verifique o arquivo';$('state').className='pill warn';}});
+function drawOriginal(){const c=$('original'),ctx=c.getContext('2d');const w=video.videoWidth,h=video.videoHeight;const scale=Math.min(c.width/w,c.height/h);const dw=w*scale,dh=h*scale;c.width=Math.max(1,Math.round(dw));c.height=Math.max(1,Math.round(dh));ctx.drawImage(video,0,0,c.width,c.height);}
+async function loadEngine(){if(websrModule&&gpuDevice)return; $('progress').textContent='Carregando mecanismo de IA…';websrModule=await import('https://esm.sh/@websr/websr@0.1.0');gpuDevice=await websrModule.default.initWebGPU();if(!gpuDevice)throw new Error('O WebGPU não conseguiu iniciar. Tente abrir o site no Safari atualizado.');}
+$('run').addEventListener('click',async()=>{const btn=$('run');btn.disabled=true;$('state').textContent='Preparando IA';$('state').className='pill warn';try{await loadEngine();const network=$('model').value;$('progress').textContent='Baixando os pesos do modelo (primeira vez pode demorar)…';const weightName=network==='websr/gan-s'?'gan-s.bin':'cnn-s.bin';const weightUrl=`https://cdn.jsdelivr.net/gh/sb2702/websr@v0.1.0/weights/${network.startsWith('websr/gan')?'websr/':'websr/'}${weightName}`;const response=await fetch(weightUrl);if(!response.ok)throw new Error('Não foi possível baixar os pesos do modelo. Tente novamente mais tarde.');const weights=websrModule.default.parseBinaryWeights(await response.arrayBuffer());const canvas=$('enhanced');const engine=new websrModule.default({network_name:network,weights,gpu:gpuDevice,canvas});$('progress').textContent='Executando IA neste quadro…';await engine.render(video);$('state').textContent='Quadro processado';$('state').className='pill good';$('progress').textContent='Teste concluído. Compare os dois quadros. Isso ainda não é a exportação do vídeo completo.';window.currentWebSREngine=engine;}catch(e){console.error(e);$('state').textContent='Não foi possível processar';$('state').className='pill bad';$('progress').textContent=`Falha: ${e?.message||e}\nNenhum vídeo foi enviado. Você pode tentar o outro modelo.`;}finally{btn.disabled=false;}});
+window.addEventListener('pagehide',()=>{if(fileUrl)URL.revokeObjectURL(fileUrl);try{window.currentWebSREngine?.destroy()}catch{}});
+</script></body></html>
