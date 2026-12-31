@@ -1,4 +1,0 @@
-VideoFix AI — teste de escrita da integração GitHub
-
-Este arquivo confirma que a integração conseguiu criar um arquivo no repositório.
-Pode ser removido depois.
