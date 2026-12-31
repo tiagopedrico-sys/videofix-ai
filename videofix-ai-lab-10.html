@@ -53,7 +53,12 @@ async function infer(m,tileCanvas){
  try{
   out=m.predict(input);const t=Array.isArray(out)?out[0]:out;
   const clipped=tf.tidy(()=>t.squeeze([0]).clipByValue(0,1));
-  try{return await tf.browser.toPixels(clipped)}finally{clipped.dispose()}
+  try{
+   const shape=clipped.shape;
+   if(shape.length!==3||shape[2]!==3)throw Error('Formato inesperado na saída do modelo: '+shape.join('×'));
+   const pixels=await tf.browser.toPixels(clipped);
+   return {pixels,width:shape[1],height:shape[0]};
+  }finally{clipped.dispose()}
  }finally{dispose(out);input.dispose()}
 }
 $('run').onclick=async()=>{
@@ -68,24 +73,37 @@ $('run').onclick=async()=>{
   if(PH>H)pctx.drawImage(frame,0,H-1,W,1,0,H,W,PH-H);
   if(PW>W&&PH>H)pctx.drawImage(frame,W-1,H-1,1,1,W,H,PW-W,PH-H);
   const cols=PW/TILE,rows=PH/TILE,total=cols*rows;let done=0;
-  const assembled=document.createElement('canvas');assembled.width=PW*4;assembled.height=PH*4;
+  const probe=document.createElement('canvas');probe.width=TILE;probe.height=TILE;
+  probe.getContext('2d').drawImage(padded,0,0,TILE,TILE,0,0,TILE,TILE);
+  const first=await infer(m,probe);
+  const scaleX=first.width/TILE,scaleY=first.height/TILE;
+  if(!Number.isFinite(scaleX)||!Number.isFinite(scaleY)||scaleX<=0||scaleY<=0)throw Error('Escala de saída inválida.');
+  const assembled=document.createElement('canvas');assembled.width=cols*first.width;assembled.height=rows*first.height;
   const outctx=assembled.getContext('2d',{alpha:false});
+  function paintTile(pixels,x,y,w,h){
+   const imageData=new ImageData(pixels,w,h);
+   const high=document.createElement('canvas');high.width=w;high.height=h;
+   high.getContext('2d').putImageData(imageData,0,0);
+   outctx.drawImage(high,x*w,y*h);
+  }
+  paintTile(first.pixels,0,0,first.width,first.height);
+  done=1;progress(done/total*100);say('Saída real do modelo: '+first.width+' × '+first.height+' px por bloco.');
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
    const tile=document.createElement('canvas');tile.width=TILE;tile.height=TILE;
    tile.getContext('2d').drawImage(padded,x*TILE,y*TILE,TILE,TILE,0,0,TILE,TILE);
-   const pixels=await infer(m,tile);
-   const imageData=new ImageData(pixels,TILE*4,TILE*4);
-   const high=document.createElement('canvas');high.width=TILE*4;high.height=TILE*4;
-   high.getContext('2d').putImageData(imageData,0,0);
-   outctx.drawImage(high,x*TILE*4,y*TILE*4);
+   if(x===0&&y===0)continue;
+   const out=await infer(m,tile);
+   if(out.width!==first.width||out.height!==first.height)throw Error('O modelo retornou tamanhos diferentes entre blocos.');
+   paintTile(out.pixels,x,y,out.width,out.height);
    done++;progress(done/total*100);say('Restaurando blocos: '+done+' de '+total+'.');
   }
-  after.width=W*4;after.height=H*4;
-  after.getContext('2d',{alpha:false}).drawImage(assembled,0,0,W*4,H*4,0,0,W*4,H*4);
+  const outW=Math.round(W*scaleX),outH=Math.round(H*scaleY);
+  after.width=outW;after.height=outH;
+  after.getContext('2d',{alpha:false}).drawImage(assembled,0,0,outW,outH,0,0,outW,outH);
   resultBlob=await new Promise(resolve=>after.toBlob(resolve,'image/png'));
   if(!resultBlob)throw Error('O navegador não conseguiu criar o PNG.');
   $('comparison').style.display='grid';$('save').disabled=false;
-  say('Concluído! Confira principalmente emendas dos blocos e detalhes de rostos/objetos. Saída: '+after.width+' × '+after.height+' px • PNG: '+(resultBlob.size/1048576).toFixed(2)+' MB.');
+  say('Concluído! Confira principalmente emendas dos blocos e detalhes de rostos/objetos. Saída: '+after.width+' × '+after.height+' px (escala '+scaleX.toFixed(2)+'×'+scaleY.toFixed(2)+' por eixo) • PNG: '+(resultBlob.size/1048576).toFixed(2)+' MB.');
  }catch(e){console.error(e);say('Falha: '+(e&&e.message?e.message:e));progress(0)}
  finally{busy=false;$('run').disabled=!frame}
 };
