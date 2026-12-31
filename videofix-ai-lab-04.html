@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131b">
+<title>VideoFix AI — Laboratório 0.4</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1017;--panel:#171c27;--text:#f5f7fb;--muted:#a9b2c4;--line:#30394b;--accent:#9aa9ff;--good:#70d6a2;--warn:#ffd27a;--bad:#ff8b8b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 10% -10%,#26345a 0%,transparent 60%),var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);min-height:100vh}
+main{width:min(760px,100%);margin:auto;padding:24px 16px 44px}.brand{display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#788cff,#9b6cff);display:grid;place-items:center;font-size:24px}.eyebrow{color:#bdc7ff;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}h1{font-size:26px;margin:3px 0}.sub{color:var(--muted);line-height:1.5;margin:15px 0 20px}
+.card{background:linear-gradient(180deg,#1a202d,#141923);border:1px solid var(--line);border-radius:20px;padding:17px;margin:14px 0}.card h2{font-size:17px;margin:0 0 12px}.btn{border:0;border-radius:12px;padding:13px 16px;background:var(--accent);color:#0d1120;font-weight:800;font-size:15px;display:inline-block;text-decoration:none;cursor:pointer}.btn.secondary{background:#303a50;color:var(--text)}.btn:disabled{opacity:.4;cursor:not-allowed}input[type=file]{display:none}video,canvas.preview{width:100%;max-height:430px;object-fit:contain;background:#05070a;border-radius:14px;margin-top:12px}.status{color:var(--muted);font-size:13px;line-height:1.55;white-space:pre-wrap;margin:12px 0}.muted{color:var(--muted);font-size:12px;line-height:1.55}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.pill{display:inline-block;border-radius:999px;padding:6px 10px;background:#2a3243;color:#dce3f5;font-size:12px;font-weight:700}.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}.progress{height:9px;border-radius:20px;background:#30394b;overflow:hidden;margin-top:12px}.bar{height:100%;width:0;background:linear-gradient(90deg,#788cff,#70d6a2);transition:width .15s}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid figure{margin:0;min-width:0}.grid figcaption{font-size:12px;color:var(--muted);margin:5px 0}.grid canvas{width:100%;height:auto;background:#05070a;border-radius:10px}.note{background:#27263a;border:1px solid #4b4771;color:#d6d3ff;border-radius:12px;padding:12px;font-size:12px;line-height:1.55}.foot{text-align:center;color:#7f899b;font-size:11px;line-height:1.5;margin-top:22px}.hidden{display:none!important}a{color:#c2cbff}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+</head>
+<body>
+<main>
+<header class="brand"><div class="logo">✦</div><div><div class="eyebrow">laboratório de vídeo</div><h1>VideoFix AI</h1></div></header>
+<p class="sub">Laboratório 0.4 — primeiro teste com um modelo de super-resolução por inteligência artificial.</p>
+<section class="card">
+<h2>1. Escolha um vídeo</h2>
+<label class="btn" for="file">Selecionar vídeo</label><input id="file" type="file" accept="video/*">
+<video id="video" controls playsinline class="hidden"></video>
+<p id="videoInfo" class="status">Escolha um vídeo. Vamos extrair apenas um quadro para testar a IA sem processar o clipe inteiro.</p>
+</section>
+<section class="card">
+<h2>2. Capturar um quadro</h2>
+<div class="row"><button id="capture" class="btn secondary" disabled>Capturar quadro atual</button><span id="frameState" class="pill">Aguardando vídeo</span></div>
+<canvas id="original" class="preview hidden"></canvas>
+<p class="muted">Pause o vídeo no trecho que deseja avaliar e toque em “Capturar quadro atual”.</p>
+</section>
+<section class="card">
+<h2>3. Melhorar com IA</h2>
+<div class="row"><button id="run" class="btn" disabled>Carregar IA e melhorar quadro</button><span id="aiState" class="pill">IA não carregada</span></div>
+<div class="progress"><div id="bar" class="bar"></div></div>
+<p id="status" class="status">O modelo Real-ESRGAN general_fast será carregado no navegador. Na primeira vez, será necessário baixar cerca de 2,4 MB de pesos.</p>
+<div id="comparison" class="grid hidden">
+<figure><figcaption>Original</figcaption><canvas id="before"></canvas></figure>
+<figure><figcaption>Resultado da IA (4×)</figcaption><canvas id="after"></canvas></figure>
+</div>
+<div class="row"><button id="share" class="btn secondary" disabled>Compartilhar imagem</button></div>
+</section>
+<section class="card">
+<h2>O que esta versão faz (e não faz)</h2>
+<div class="note">Este laboratório executa um modelo Real-ESRGAN general_fast no próprio navegador, usando TensorFlow.js e WebGL. O modelo analisa o quadro e gera uma versão ampliada em 4×. O vídeo original não é enviado a um servidor por este código.</div>
+<p class="muted">Esta etapa processa somente um quadro, não o vídeo inteiro. A IA pode inventar detalhes ou alterar pequenos elementos; ampliação não garante maior fidelidade. O desempenho depende do iPhone e do Safari.</p>
+<p class="muted"><a href="./index.html">Voltar ao VideoFix AI 0.3</a></p>
+</section>
+<p class="foot">VideoFix AI • Laboratório 0.4 • Experimental</p>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const video = $('video');
+const original = $('original');
+const originalCtx = original.getContext('2d', {willReadFrequently:true});
+let captured = false, modelPromise = null, resultBlob = null;
+const MODEL_URL = 'https://raw.githubusercontent.com/linmingren/openmodels/main/models/realesrgan/general_fast-64/model.json';
+function state(id,label,kind){$(id).textContent=label;$(id).className='pill '+(kind||'');}
+function setStatus(message){$('status').textContent=message;}
+function updateBar(value){$('bar').style.width=Math.max(0,Math.min(100,value))+'%';}
+$('file').addEventListener('change',()=>{
+  const file=$('file').files&&$('file').files[0]; if(!file)return;
+  video.src=URL.createObjectURL(file); video.classList.remove('hidden');
+  $('capture').disabled=true; $('run').disabled=true; $('share').disabled=true; captured=false;
+  $('comparison').classList.add('hidden');
+  video.onloadedmetadata=()=>{
+    $('videoInfo').textContent=file.name+'\n'+video.duration.toFixed(1)+' s • '+video.videoWidth+' × '+video.videoHeight+' • '+(file.size/1048576).toFixed(2)+' MB';
+    $('capture').disabled=false; state('frameState','Vídeo pronto','good');
+  };
+  video.onerror=()=>{setStatus('Não foi possível abrir este vídeo. Tente outro MP4 ou MOV.');state('frameState','Erro ao ler vídeo','bad');};
+});
+$('capture').addEventListener('click',()=>{
+  if(!video.videoWidth||video.readyState<2){setStatus('Aguarde o vídeo carregar e tente novamente.');return;}
+  let w=video.videoWidth,h=video.videoHeight;
+  const scale=Math.min(1,Math.sqrt(600000/(w*h))); w=Math.max(1,Math.floor(w*scale)); h=Math.max(1,Math.floor(h*scale));
+  original.width=w; original.height=h; originalCtx.drawImage(video,0,0,w,h); original.classList.remove('hidden');
+  $('before').width=w; $('before').height=h; $('before').getContext('2d').drawImage(original,0,0);
+  $('comparison').classList.remove('hidden'); $('after').width=1; $('after').height=1;
+  $('run').disabled=false; $('share').disabled=true; captured=true; resultBlob=null;
+  state('frameState','Quadro capturado','good'); setStatus('Quadro capturado em '+w+' × '+h+'. Toque em “Carregar IA e melhorar quadro”.'); updateBar(0);
+});
+async function loadModel(){
+  if(modelPromise)return modelPromise;
+  modelPromise=(async()=>{
+    if(!window.tf)throw new Error('TensorFlow.js não carregou. Verifique a conexão e recarregue a página.');
+    state('aiState','Preparando WebGL','warn'); await tf.setBackend('webgl'); await tf.ready();
+    state('aiState','Baixando modelo','warn'); const model=await tf.loadGraphModel(MODEL_URL);
+    state('aiState','Modelo carregado','good'); return model;
+  })();
+  try{return await modelPromise;}catch(e){modelPromise=null;throw e;}
+}
+async function upscaleFrame(model,canvas){
+  const sw=canvas.width,sh=canvas.height,tile=64,scale=4;
+  const pw=Math.ceil(sw/tile)*tile,ph=Math.ceil(sh/tile)*tile;
+  const output=document.createElement('canvas'); output.width=sw*scale; output.height=sh*scale;
+  const outCtx=output.getContext('2d');
+  const src=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,sw,sh).data;
+  const tileCanvas=document.createElement('canvas'); tileCanvas.width=tile; tileCanvas.height=tile;
+  const tileCtx=tileCanvas.getContext('2d',{willReadFrequently:true});
+  const total=(pw/tile)*(ph/tile); let done=0;
+  for(let y=0;y<ph;y+=tile){
+    for(let x=0;x<pw;x+=tile){
+      const tileData=tileCtx.createImageData(tile,tile);
+      for(let ty=0;ty<tile;ty++){
+        const sy=Math.min(y+ty,sh-1);
+        for(let tx=0;tx<tile;tx++){
+          const sx=Math.min(x+tx,sw-1),si=(sy*sw+sx)*4,di=(ty*tile+tx)*4;
+          tileData.data[di]=src[si];tileData.data[di+1]=src[si+1];tileData.data[di+2]=src[si+2];tileData.data[di+3]=255;
+        }
+      }
+      tileCtx.putImageData(tileData,0,0);
+      const input=tf.tidy(()=>tf.browser.fromPixels(tileCanvas).toFloat().div(255).expandDims(0));
+      let prediction;
+      try{
+        prediction=model.predict(input); const tensor=Array.isArray(prediction)?prediction[0]:prediction;
+        const rgb=await tf.browser.toPixels(tensor.squeeze([0]));
+        outCtx.putImageData(new ImageData(new Uint8ClampedArray(rgb),tile*scale,tile*scale),x*scale,y*scale);
+        if(Array.isArray(prediction))prediction.forEach(t=>t.dispose());else prediction.dispose();
+      }finally{input.dispose();}
+      done++;updateBar(done/total*100);setStatus('IA processando o quadro: '+done+' de '+total+' blocos.');
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+  }
+  return output;
+}
+$('run').addEventListener('click',async()=>{
+  if(!captured)return; $('run').disabled=true; $('share').disabled=true; updateBar(0);
+  try{
+    const model=await loadModel();state('aiState','Reconstruindo detalhes','warn');
+    const output=await upscaleFrame(model,original);
+    $('after').width=output.width; $('after').height=output.height; $('after').getContext('2d').drawImage(output,0,0);
+    $('comparison').classList.remove('hidden'); resultBlob=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
+    if(!resultBlob)throw new Error('Não foi possível criar a imagem final.');
+    $('share').disabled=false;state('aiState','Quadro melhorado','good');
+    setStatus('Concluído! Original: '+original.width+' × '+original.height+'. Resultado: '+output.width+' × '+output.height+'. Compare as imagens para avaliar se a IA ajudou.');
+  }catch(error){
+    console.error(error);state('aiState','Falha no processamento','bad');
+    setStatus('Não foi possível executar a IA: '+(error&&error.message?error.message:error)+'\nTente novamente com um quadro menor ou recarregue a página. O vídeo original continua intacto.');
+  }finally{$('run').disabled=false;}
+});
+$('share').addEventListener('click',async()=>{
+  if(!resultBlob)return;const file=new File([resultBlob],'VideoFix-quadro-IA.png',{type:'image/png'});
+  try{
+    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:'VideoFix AI — quadro melhorado'});
+      setStatus('Menu de compartilhamento aberto. Se quiser guardar a imagem no iPhone, escolha uma opção de salvar em Fotos.');
+    }else{
+      const url=URL.createObjectURL(resultBlob),a=document.createElement('a');a.href=url;a.download=file.name;a.click();
+      setStatus('Imagem preparada para baixar. No iPhone, abra o arquivo e use Compartilhar para salvar em Fotos.');
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }
+  }catch(error){if(error.name!=='AbortError')setStatus('Não foi possível abrir o compartilhamento: '+error.message);}
+});
+</script>
+</body>
+</html>
