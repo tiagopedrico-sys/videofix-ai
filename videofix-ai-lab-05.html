@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131b">
+<title>VideoFix AI — Laboratório 0.5</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1017;--panel:#171c27;--text:#f5f7fb;--muted:#a9b2c4;--line:#30394b;--accent:#9aa9ff;--good:#70d6a2;--warn:#ffd27a;--bad:#ff8b8b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 10% -10%,#26345a 0%,transparent 60%),var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);min-height:100vh}
+main{width:min(760px,100%);margin:auto;padding:24px 16px 44px}.brand{display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#788cff,#9b6cff);display:grid;place-items:center;font-size:24px}.eyebrow{color:#bdc7ff;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}h1{font-size:26px;margin:3px 0}.sub{color:var(--muted);line-height:1.5;margin:15px 0 20px}
+.card{background:linear-gradient(180deg,#1a202d,#141923);border:1px solid var(--line);border-radius:20px;padding:17px;margin:14px 0}.card h2{font-size:17px;margin:0 0 12px}.btn{border:0;border-radius:12px;padding:13px 16px;background:var(--accent);color:#0d1120;font-weight:800;font-size:15px;display:inline-block;text-decoration:none;cursor:pointer}.btn.secondary{background:#303a50;color:var(--text)}.btn:disabled{opacity:.4;cursor:not-allowed}input[type=file]{display:none}video,canvas{width:100%;max-height:430px;object-fit:contain;background:#05070a;border-radius:14px;margin-top:12px}.status{color:var(--muted);font-size:13px;line-height:1.55;white-space:pre-wrap;margin:12px 0}.muted{color:var(--muted);font-size:12px;line-height:1.55}.pill{display:inline-block;border-radius:999px;padding:6px 10px;background:#2a3243;color:#dce3f5;font-size:12px;font-weight:700}.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}.progress{height:9px;border-radius:20px;background:#30394b;overflow:hidden;margin-top:12px}.bar{height:100%;width:0;background:linear-gradient(90deg,#788cff,#70d6a2);transition:width .15s}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}th{color:var(--muted)}.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><div class="logo">✨</div><div><div class="eyebrow">Laboratório de desempenho 0.5</div><h1>VideoFix AI</h1></div></div>
+  <p class="sub">Este teste mede se o modelo consegue processar vários blocos de imagem em uma única operação. Ele não altera nem substitui o laboratório 0.4.</p>
+
+  <section class="card">
+    <h2>1. Escolher um vídeo</h2>
+    <label class="btn" for="file">Selecionar vídeo</label><input id="file" type="file" accept="video/*">
+    <video id="video" controls playsinline class="hidden"></video>
+    <p id="videoInfo" class="status">Escolha o mesmo vídeo usado no teste anterior, se possível.</p>
+    <button id="capture" class="btn secondary" disabled>Preparar quadro de teste</button>
+    <p class="muted">O teste usa apenas um pequeno bloco de 64 × 64 pixels do quadro atual. Não processa nem envia o vídeo inteiro.</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Testar velocidade de lotes</h2>
+    <p class="muted">Vamos comparar lotes de 1, 2 e 4 blocos. Se o modelo ou o aparelho não aceitar um tamanho, o teste registra isso e continua.</p>
+    <button id="run" class="btn" disabled>Carregar IA e medir desempenho</button>
+    <div class="progress"><div id="bar" class="bar"></div></div>
+    <p id="status" class="status">Aguardando vídeo.</p>
+    <div id="results" class="hidden">
+      <table><thead><tr><th>Lote</th><th>Tempo por operação</th><th>Tempo por bloco</th></tr></thead><tbody id="rows"></tbody></table>
+      <p id="summary" class="status"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Informações técnicas</h2>
+    <p id="tech" class="status">O modelo e o backend serão identificados durante o teste.</p>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const MODEL_URL='https://raw.githubusercontent.com/linmingren/openmodels/main/models/realesrgan/general_fast-64/model.json';
+let video=$('video'), model=null, modelPromise=null, tileCanvas=document.createElement('canvas'), prepared=false, busy=false;
+tileCanvas.width=64;tileCanvas.height=64;
+function status(s){$('status').textContent=s;}
+function progress(n){$('bar').style.width=Math.max(0,Math.min(100,n))+'%';}
+$('file').addEventListener('change',()=>{
+  const f=$('file').files&&$('file').files[0];if(!f)return;
+  video.src=URL.createObjectURL(f);video.classList.remove('hidden');
+  $('capture').disabled=true;$('run').disabled=true;prepared=false;
+  $('videoInfo').textContent='Carregando vídeo...';
+  video.onloadedmetadata=()=>{$('videoInfo').textContent=f.name+' • '+video.duration.toFixed(1)+' s • '+video.videoWidth+' × '+video.videoHeight;$('capture').disabled=false;};
+  video.onerror=()=>{$('videoInfo').textContent='Não foi possível abrir este vídeo.';};
+});
+$('capture').addEventListener('click',()=>{
+  if(!video.videoWidth||video.readyState<2){status('Aguarde o vídeo carregar.');return;}
+  const ctx=tileCanvas.getContext('2d',{willReadFrequently:true});
+  const sx=Math.max(0,Math.floor(video.videoWidth/2-32));
+  const sy=Math.max(0,Math.floor(video.videoHeight/2-32));
+  ctx.drawImage(video,sx,sy,64,64,0,0,64,64);
+  prepared=true;$('run').disabled=false;status('Bloco de teste preparado. Toque no botão para medir.');progress(0);
+});
+async function loadModel(){
+  if(model)return model;
+  if(modelPromise)return modelPromise;
+  modelPromise=(async()=>{
+    if(!window.tf)throw new Error('TensorFlow.js não carregou. Verifique a conexão.');
+    await tf.setBackend('webgl');await tf.ready();
+    const backend=tf.getBackend();
+    model=await tf.loadGraphModel(MODEL_URL);
+    const shape=model.inputs&&model.inputs[0]?JSON.stringify(model.inputs[0].shape):'não identificada';
+    $('tech').textContent='Backend: '+backend+'\nEntrada do modelo: '+shape+'\nMemória TensorFlow antes do teste: '+tf.memory().numTensors+' tensores.';
+    return model;
+  })();
+  try{return await modelPromise;}catch(e){modelPromise=null;throw e;}
+}
+function disposePrediction(p){if(Array.isArray(p))p.forEach(t=>t.dispose());else if(p)p.dispose();}
+async function oneBenchmark(m,batchSize){
+  const base=tf.tidy(()=>tf.browser.fromPixels(tileCanvas).toFloat().div(255).expandDims(0));
+  let batch=null,pred=null;
+  try{
+    batch=batchSize===1?base:tf.concat(Array.from({length:batchSize},()=>base),0);
+    const start=performance.now();
+    pred=m.predict(batch);
+    const out=Array.isArray(pred)?pred[0]:pred;
+    await out.data();
+    const elapsed=performance.now()-start;
+    return elapsed;
+  }finally{
+    disposePrediction(pred);
+    if(batch&&batch!==base)batch.dispose();
+    base.dispose();
+  }
+}
+$('run').addEventListener('click',async()=>{
+  if(!prepared||busy)return;busy=true;$('run').disabled=true;$('results').classList.add('hidden');$('rows').innerHTML='';progress(3);
+  const results=[];
+  try{
+    status('Carregando o modelo pela primeira vez...');const m=await loadModel();
+    const shape=m.inputs&&m.inputs[0]?m.inputs[0].shape:null;
+    $('tech').textContent+=' \nDimensão de entrada declarada: '+JSON.stringify(shape);
+    const sizes=[1,2,4];
+    for(let i=0;i<sizes.length;i++){
+      const n=sizes[i];status('Testando lote de '+n+' bloco(s)...');
+      try{
+        await oneBenchmark(m,n); // aquecimento
+        const times=[];
+        for(let k=0;k<2;k++)times.push(await oneBenchmark(m,n));
+        times.sort((a,b)=>a-b);
+        const median=times[Math.floor(times.length/2)];
+        results.push({n,ms:median,per:median/n,ok:true});
+      }catch(e){results.push({n,ok:false,error:e&&e.message?e.message:String(e)});}
+      progress(15+(i+1)*28);
+      await new Promise(r=>setTimeout(r,30));
+    }
+    $('rows').innerHTML=results.map(r=>r.ok?'<tr><td>'+r.n+'</td><td>'+r.ms.toFixed(0)+' ms</td><td>'+r.per.toFixed(0)+' ms</td></tr>':'<tr><td>'+r.n+'</td><td colspan="2" class="bad">Não suportado: '+r.error.replace(/[<>&]/g,' ')+'</td></tr>').join('');
+    const good=results.filter(r=>r.ok);
+    let best=good.length?good.reduce((a,b)=>b.per<a.per?b:a):null;
+    $('summary').textContent=best?'Melhor resultado neste teste: lote '+best.n+', com cerca de '+best.per.toFixed(0)+' ms por bloco. Isso é uma medição inicial; o processamento de vídeo inteiro pode ter outros gargalos.':'Nenhum tamanho de lote concluiu o teste. Envie a mensagem de erro exibida.';
+    $('results').classList.remove('hidden');progress(100);status('Teste concluído. Não feche a página antes de copiar os resultados.');
+    $('tech').textContent+=' \nMemória TensorFlow depois do teste: '+tf.memory().numTensors+' tensores.';
+  }catch(e){status('Falha no teste: '+(e&&e.message?e.message:e));progress(0);}
+  finally{busy=false;$('run').disabled=!prepared;}
+});
+</script>
+</body>
+</html>
