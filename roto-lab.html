@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10131b">
+<title>VideoFix AI — Roto Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1017;--panel:#171c27;--text:#f5f7fb;--muted:#a9b2c4;--line:#30394b;--accent:#9aa9ff;--good:#70d6a2;--warn:#ffd27a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 10% -10%,#26345a 0%,transparent 60%),var(--bg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}main{width:min(1100px,100%);margin:auto;padding:22px 15px 48px}.brand{display:flex;gap:12px;align-items:center}.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#788cff,#9b6cff);display:grid;place-items:center;font-size:23px}.eyebrow{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:#bdc7ff;font-weight:800}h1{font-size:25px;margin:2px 0}.sub,.muted,.status{color:var(--muted);line-height:1.55}.sub{margin:14px 0 20px}.card{background:linear-gradient(180deg,#1a202d,#141923);border:1px solid var(--line);border-radius:18px;padding:16px;margin:14px 0}.card h2{font-size:17px;margin:0 0 10px}.file{display:block;border:1px dashed #586581;background:#202737;border-radius:13px;padding:14px;cursor:pointer}.file strong,.file span{display:block}.file span{font-size:12px;color:var(--muted)}input[type=file]{display:none}button{border:0;border-radius:10px;padding:11px 14px;background:var(--accent);color:#10131b;font-weight:800;cursor:pointer}button.secondary{background:#303a50;color:white}button:disabled{opacity:.4;cursor:not-allowed}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.row>*{flex:1}.row button{flex:0 0 auto}input[type=range]{width:100%;accent-color:#9aa9ff}.stage{position:relative;width:min(100%,520px);margin:12px auto;background:#05070a;border:1px solid #3a4357;border-radius:12px;overflow:hidden}.stage canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}.tag{display:inline-block;padding:5px 9px;border-radius:999px;background:#2a3243;font-size:12px;color:#dce3f5}.status{font-size:13px;white-space:pre-wrap}.good{color:var(--good)}.warn{color:var(--warn)}.note{padding:12px;border:1px solid #4b4771;background:#27263a;border-radius:12px;color:#d6d3ff;font-size:12px;line-height:1.55}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.preview{width:100%;height:auto;background-color:#202737;background-image:linear-gradient(45deg,#343c4e 25%,transparent 25%),linear-gradient(-45deg,#343c4e 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#343c4e 75%),linear-gradient(-45deg,transparent 75%,#343c4e 75%);background-size:18px 18px;background-position:0 0,0 9px,9px -9px,-9px 0;border-radius:10px}.foot{text-align:center;font-size:11px;color:#7f899b;margin-top:20px}video{position:fixed;width:1px;height:1px;left:-5px;opacity:0}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.card{padding:13px}}
+</style></head><body><main>
+<header class="brand"><div class="logo">✦</div><div><div class="eyebrow">laboratório de composição • etapa 3</div><h1>VideoFix AI — Roto Lab</h1></div></header>
+<p class="sub">Crie pontos de referência em diferentes momentos do vídeo. O Roto Lab interpola o contorno entre essas posições e permite conferir o recorte ao longo do tempo.</p>
+<section class="card"><h2>1. Carregar o take CREATE</h2><label class="file"><strong>Selecionar vídeo</strong><span>Prefira um take curto e com o produto bem visível.</span><input id="file" type="file" accept="video/mp4,video/quicktime,video/*"></label><p id="info" class="status">Nenhum vídeo carregado.</p></section>
+<section class="card"><h2>2. Marcar quadros-chave</h2><p class="muted">No quadro atual, clique ao redor do produto para criar um contorno. Salve o quadro-chave. Avance para outro momento, redesenhe o contorno e salve outro quadro-chave. Use sempre a mesma quantidade e a mesma ordem de pontos.</p>
+<div class="row"><button id="back" class="secondary" disabled>− 1 quadro</button><button id="forward" class="secondary" disabled>+ 1 quadro</button><button id="clear" class="secondary" disabled>Limpar contorno</button></div>
+<div class="row"><input id="time" type="range" min="0" max="9.9" step="0.033333" value="0" disabled><span class="tag" id="clock">0,00 s</span></div>
+<div class="stage"><canvas id="work" width="512" height="906"></canvas></div>
+<div class="row"><button id="undo" class="secondary" disabled>Desfazer ponto</button><button id="saveKey" disabled>Salvar quadro-chave</button><button id="removeKey" class="secondary" disabled>Excluir chave neste tempo</button></div>
+<p id="status" class="status">Aguardando vídeo.</p><p id="keys" class="status">Quadros-chave: 0</p>
+</section>
+<section class="card"><h2>3. Conferir a máscara interpolada</h2><p class="muted">Mova a linha do tempo entre os quadros-chave. O contorno será interpolado ponto a ponto. Se o produto girar muito, adicionar mais quadros-chave melhora o acompanhamento.</p>
+<div class="grid"><div><div class="tag">Máscara</div><canvas id="maskPreview" class="preview" width="512" height="906"></canvas></div><div><div class="tag">Recorte com transparência</div><canvas id="cutout" class="preview" width="512" height="906"></canvas></div></div>
+<div class="row"><label class="muted">Suavização da borda <input id="feather" type="range" min="0" max="8" step=".5" value="1"></label><button id="refresh" class="secondary" disabled>Atualizar</button></div>
+<div class="row"><button id="exportMask" disabled>Exportar máscara PNG</button><button id="exportCut" disabled>Exportar recorte PNG</button><button id="exportJson" class="secondary" disabled>Exportar projeto JSON</button></div>
+<p id="exportStatus" class="status">Adicione pelo menos dois quadros-chave para interpolar.</p></section>
+<section class="card"><h2>4. O que esta etapa resolve — e o que ainda falta</h2><p class="muted">Esta versão faz rotoscopia assistida: você marca alguns contornos e o programa interpola as coordenadas entre eles. Não é segmentação automática, não reconhece o produto sozinho e ainda não gera o vídeo final. O próximo passo é usar essas máscaras como base para tracking, correção de oclusões e composição sobre o vídeo-base.</p><div class="note">A interpolação funciona melhor quando o produto mantém proporções semelhantes e os contornos têm o mesmo número de pontos. Em rotações fortes, acrescente quadros-chave antes e depois da mudança de ângulo.</div></section>
+<p class="foot">VideoFix AI • Roto Lab • processamento local no navegador</p><video id="video" muted playsinline preload="auto"></video>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id),v=$('video'),work=$('work'),ctx=work.getContext('2d'),mp=$('maskPreview'),mc=mp.getContext('2d'),cut=$('cutout'),xc=cut.getContext('2d');
+let url=null,frame=null,ready=false,points=[],keys=[];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function say(msg,kind=''){ $('status').textContent=msg;$('status').className='status '+kind; }
+function currentTime(){return Number($('time').value);}
+function keyAt(t){return keys.findIndex(k=>Math.abs(k.t-t)<0.018);}
+function interpolated(t){
+ if(!keys.length)return null;const sorted=[...keys].sort((a,b)=>a.t-b.t);if(t<=sorted[0].t)return sorted[0].points;if(t>=sorted.at(-1).t)return sorted.at(-1).points;
+ let a=sorted[0],b=sorted.at(-1);for(let i=0;i<sorted.length-1;i++){if(t>=sorted[i].t&&t<=sorted[i+1].t){a=sorted[i];b=sorted[i+1];break;}}
+ if(a.points.length!==b.points.length)return null;const f=(t-a.t)/(b.t-a.t);return a.points.map((p,i)=>({x:p.x+(b.points[i].x-p.x)*f,y:p.y+(b.points[i].y-p.y)*f}));
+}
+function draw(){
+ if(!frame)return;ctx.clearRect(0,0,work.width,work.height);ctx.drawImage(frame,0,0,work.width,work.height);
+ const poly=points.length?points:interpolated(currentTime());if(poly?.length){ctx.beginPath();ctx.moveTo(poly[0].x,poly[0].y);poly.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();ctx.lineWidth=2.5;ctx.strokeStyle='#75f0b0';ctx.stroke();}
+ points.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle=i===0?'#ffd27a':'#75f0b0';ctx.fill();ctx.strokeStyle='#10131b';ctx.lineWidth=1.5;ctx.stroke();});
+ $('clock').textContent=currentTime().toFixed(2).replace('.',',')+' s';$('keys').textContent='Quadros-chave: '+keys.length+' • '+keys.map(k=>k.t.toFixed(2)+'s').join(' | ');
+ renderPreviews();
+}
+function makeMask(poly){const m=document.createElement('canvas');m.width=work.width;m.height=work.height;const q=m.getContext('2d');q.fillStyle='black';q.fillRect(0,0,m.width,m.height);if(poly?.length>=3){q.beginPath();q.moveTo(poly[0].x,poly[0].y);poly.slice(1).forEach(p=>q.lineTo(p.x,p.y));q.closePath();q.fillStyle='white';q.fill();}return m;}
+function renderPreviews(){const poly=interpolated(currentTime());mc.clearRect(0,0,mp.width,mp.height);xc.clearRect(0,0,cut.width,cut.height);if(!poly||poly.length<3||!frame){$('exportMask').disabled=$('exportCut').disabled=true;$('exportJson').disabled=!keys.length;$('exportStatus').textContent='Adicione dois quadros-chave com a mesma quantidade de pontos para gerar a interpolação.';return;}
+ const m=makeMask(poly),soft=Number($('feather').value);mc.drawImage(m,0,0);xc.drawImage(frame,0,0,cut.width,cut.height);if(soft){const blur=document.createElement('canvas');blur.width=cut.width;blur.height=cut.height;const b=blur.getContext('2d');b.filter='blur('+soft+'px)';b.drawImage(m,0,0);xc.globalCompositeOperation='destination-in';xc.drawImage(blur,0,0);xc.globalCompositeOperation='source-over';}else{xc.globalCompositeOperation='destination-in';xc.drawImage(m,0,0);xc.globalCompositeOperation='source-over';}
+ $('exportMask').disabled=$('exportCut').disabled=false;$('exportJson').disabled=!keys.length;$('exportStatus').textContent='Máscara interpolada pronta para '+currentTime().toFixed(2)+' s.';
+}
+function update(){const t=currentTime(),idx=keyAt(t);$('back').disabled=!ready;$('forward').disabled=!ready;$('clear').disabled=!ready||!points.length;$('undo').disabled=!points.length;$('saveKey').disabled=!ready||points.length<3;$('removeKey').disabled=idx<0;$('refresh').disabled=!ready;draw();}
+async function grab(){if(!ready)return;const t=currentTime();if(Math.abs(v.currentTime-t)>0.015)await new Promise((resolve,reject)=>{let done=false;const timer=setTimeout(()=>{if(!done){done=true;reject(Error('Tempo de decodificação excedido.'));}},9000);v.addEventListener('seeked',()=>{if(!done){done=true;clearTimeout(timer);resolve();}},{once:true});v.currentTime=t;});const c=document.createElement('canvas');c.width=work.width;c.height=work.height;c.getContext('2d').drawImage(v,0,0,c.width,c.height);frame=c;update();}
+function seekTo(t){$('time').value=clamp(t,0,Number($('time').max));grab().catch(e=>say(e.message,'warn'));}
+function coords(e){const r=work.getBoundingClientRect();return{x:clamp((e.clientX-r.left)*work.width/r.width,0,work.width),y:clamp((e.clientY-r.top)*work.height/r.height,0,work.height)};}
+work.addEventListener('pointerdown',e=>{if(!ready)return;const p=coords(e);points.push({x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100});update();say(points.length+' pontos no contorno atual.','');});
+$('undo').onclick=()=>{points.pop();update();};$('clear').onclick=()=>{points=[];update();say('Contorno atual limpo. As chaves salvas foram preservadas.');};
+$('saveKey').onclick=()=>{if(points.length<3)return;const t=currentTime(),existing=keyAt(t),entry={t,points:points.map(p=>({...p}))};if(existing>=0)keys[existing]=entry;else keys.push(entry);keys.sort((a,b)=>a.t-b.t);points=[];update();say('Quadro-chave salvo em '+t.toFixed(2)+' s.','good');};
+$('removeKey').onclick=()=>{const i=keyAt(currentTime());if(i>=0)keys.splice(i,1);points=[];update();say('Quadro-chave removido.');};
+$('back').onclick=()=>seekTo(currentTime()-1/30);$('forward').onclick=()=>seekTo(currentTime()+1/30);
+$('time').addEventListener('input',()=>{if(ready)grab().catch(e=>say(e.message,'warn'));});
+$('feather').oninput=()=>renderPreviews();$('refresh').onclick=()=>renderPreviews();
+function saveCanvas(canvas,name){canvas.toBlob(blob=>{if(!blob)return;const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),20000);},'image/png');}
+$('exportMask').onclick=()=>{const poly=interpolated(currentTime());if(poly)saveCanvas(makeMask(poly),'VideoFix-mascara-'+currentTime().toFixed(2)+'s.png');};
+$('exportCut').onclick=()=>saveCanvas(cut,'VideoFix-recorte-'+currentTime().toFixed(2)+'s.png');
+$('exportJson').onclick=()=>{const data={schema:'videofix-roto-v1',videoName:$('file').files[0]?.name||'',width:work.width,height:work.height,feather:Number($('feather').value),interpolation:'linear-point-correspondence',keyframes:keys};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='VideoFix-projeto-roto.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),20000);};
+$('file').addEventListener('change',()=>{const f=$('file').files?.[0];if(!f)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);v.src=url;v.onloadedmetadata=async()=>{ready=true;work.width=v.videoWidth;work.height=v.videoHeight;mp.width=v.videoWidth;mp.height=v.videoHeight;cut.width=v.videoWidth;cut.height=v.videoHeight;$('time').max=Math.max(0,v.duration-0.04);$('time').disabled=false;$('info').textContent=f.name+' • '+v.duration.toFixed(2)+' s • '+v.videoWidth+' × '+v.videoHeight+' • '+(f.size/1048576).toFixed(1)+' MB';await grab();say('Vídeo carregado. Marque o contorno no primeiro quadro-chave.','good');};v.onerror=()=>say('Não foi possível abrir o vídeo. Tente MP4 H.264.','warn');});
+window.addEventListener('pagehide',()=>{if(url)URL.revokeObjectURL(url);});
+</script></body></html>
